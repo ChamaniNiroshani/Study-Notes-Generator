@@ -3,6 +3,8 @@
 import { useState } from "react";
 import type { InputMode, StudyResult } from "@/lib/types";
 import { STUB_RESULT } from "@/lib/stubData";
+import NotesPanel from "@/components/NotesPanel";
+import FlashcardViewer from "@/components/FlashcardViewer";
 
 const TABS: { id: InputMode; label: string }[] = [
   { id: "text", label: "Paste text" },
@@ -155,45 +157,11 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Results (stub for now) */}
+        {/* Results */}
         {result && (
-          <section className="grid gap-6 md:grid-cols-2">
-            {/* Notes panel — Phase 2 will replace with a dedicated component */}
-            <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-6">
-              <h2 className="mb-3 text-lg font-semibold">{result.title}</h2>
-              <div className="space-y-4">
-                {result.notes.map((note, i) => (
-                  <div key={i}>
-                    <h3 className="font-medium text-zinc-900">{note.heading}</h3>
-                    <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-zinc-700">
-                      {note.points.map((point, j) => (
-                        <li key={j}>{point}</li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Flashcards — Phase 2 will replace with a click-to-reveal viewer */}
-            <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-6">
-              <h2 className="mb-3 text-lg font-semibold">
-                Flashcards ({result.flashcards.length})
-              </h2>
-              <ul className="space-y-3">
-                {result.flashcards.map((card, i) => (
-                  <li
-                    key={i}
-                    className="rounded-lg border border-zinc-200 bg-zinc-50 p-3"
-                  >
-                    <p className="text-sm font-medium text-zinc-900">
-                      Q: {card.question}
-                    </p>
-                    <p className="mt-1 text-sm text-zinc-600">A: {card.answer}</p>
-                  </li>
-                ))}
-              </ul>
-            </div>
+          <section className="grid items-start gap-6 md:grid-cols-2">
+            <NotesPanel title={result.title} notes={result.notes} />
+            <FlashcardViewer cards={result.flashcards} />
           </section>
         )}
       </main>
