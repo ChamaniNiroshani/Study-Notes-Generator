@@ -1,10 +1,10 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { GoogleGenAI, ApiError } from "@google/genai";
 import type { StudyResult } from "./types";
 import { GENERATION_MODEL, MAX_INPUT_CHARS } from "./constants";
 
 // One shared generation pipeline used by both the paste-text/topic route and
-// (Phase 4) the PDF path. Builds a strict JSON prompt, calls the Anthropic
-// Messages API once, and parses the response defensively.
+// (Phase 4) the PDF path. Builds a strict JSON prompt, calls the Gemini API
+// once, and parses the response defensively.
 
 const SYSTEM_PROMPT = `You are a study assistant that turns study material into structured notes and Q&A flashcards.
 Respond with ONLY a single JSON object — no prose, no explanation, no markdown code fences.
@@ -77,37 +77,61 @@ export async function generateStudyResult(
     throw new GenerationError("No input was provided.");
   }
 
-  const apiKey = process.env.ANTHROPIC_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new GenerationError(
-      "The server is missing ANTHROPIC_API_KEY. Add it to .env.local and restart the dev server."
+      "The server is missing GEMINI_API_KEY. Add it to .env.local and restart the dev server."
     );
   }
 
-  const client = new Anthropic({ apiKey });
+  const ai = new GoogleGenAI({ apiKey });
 
-  let response;
+  let text: string | undefined;
   try {
-    response = await client.messages.create({
+    const response = await ai.models.generateContent({
       model: GENERATION_MODEL,
-      max_tokens: 4000,
-      system: SYSTEM_PROMPT,
-      messages: [{ role: "user", content: buildUserPrompt(mode, input) }],
+      contents: buildUserPrompt(mode, input),
+      config: {
+        systemInstruction: SYSTEM_PROMPT,
+        // Ask Gemini to return raw JSON (no code fences).
+        responseMimeType: "application/json",
+        maxOutputTokens: 4000,
+        temperature: 0.4,
+      },
     });
-  } catch {
+    text = response.text;
+  } catch (err) {
+    // Log the real cause server-side (never sent to the client).
+    console.error("[generate] Gemini API call failed:", err);
+
+    if (err instanceof ApiError) {
+      // Gemini returns 400 with "API key not valid" for a bad key.
+      if (err.status === 400 || err.status === 403) {
+        throw new GenerationError(
+          "The GEMINI_API_KEY was rejected (invalid or missing permissions). Check the key in .env.local and restart the dev server."
+        );
+      }
+      if (err.status === 429) {
+        throw new GenerationError(
+          "Free-tier rate limit reached. Please wait a minute and try again."
+        );
+      }
+      throw new GenerationError(
+        `The AI service returned an error (${err.status ?? "network"}). Please try again.`
+      );
+    }
     throw new GenerationError(
       "Could not reach the AI service. Please try again in a moment."
     );
   }
 
-  const textBlock = response.content.find((block) => block.type === "text");
-  if (!textBlock || textBlock.type !== "text") {
+  if (!text || text.trim() === "") {
     throw new GenerationError("The AI service returned an empty response.");
   }
 
   let parsed: unknown;
   try {
-    parsed = JSON.parse(stripCodeFences(textBlock.text));
+    parsed = JSON.parse(stripCodeFences(text));
   } catch {
     throw new GenerationError(
       "The AI response could not be read. Please try again."
