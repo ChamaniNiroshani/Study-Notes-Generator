@@ -145,5 +145,11 @@ export async function generateStudyResult(
     );
   }
 
+  if (parsed.notes.length === 0 && parsed.flashcards.length === 0) {
+    throw new GenerationError(
+      "Couldn't generate notes from this input. Try adding more detail or different material."
+    );
+  }
+
   return parsed;
 }

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { InputMode, StudyResult } from "@/lib/types";
-import { MAX_PDF_BYTES } from "@/lib/constants";
+import { MAX_INPUT_CHARS, MAX_PDF_BYTES } from "@/lib/constants";
 import NotesPanel from "@/components/NotesPanel";
 import FlashcardViewer from "@/components/FlashcardViewer";
 
@@ -185,6 +185,12 @@ export default function Home() {
                 {error}
               </p>
             )}
+
+            <p className="text-xs text-zinc-500">
+              Limits: up to {MAX_INPUT_CHARS.toLocaleString()} characters of text
+              · PDFs up to {Math.round(MAX_PDF_BYTES / (1024 * 1024))} MB. Longer
+              input is trimmed before generating.
+            </p>
           </div>
         </section>
 
