@@ -22,9 +22,6 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<StudyResult | null>(null);
 
-  // Phase 1: no backend. Generate just shows hard-coded stub data after a short
-  // fake delay so the loading state is visible.
-  // TODO: Phase 3 — call POST /api/generate and render the real result.
   async function handleGenerate() {
     setError(null);
 
@@ -43,9 +40,36 @@ export default function Home() {
 
     setLoading(true);
     setResult(null);
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    setResult(STUB_RESULT);
-    setLoading(false);
+
+    try {
+      // PDF upload gets its own pipeline in Phase 4 — for now show stub data.
+      // TODO: Phase 4 — upload the file, extract text, then generate.
+      if (mode === "pdf") {
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        setResult(STUB_RESULT);
+        return;
+      }
+
+      const res = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode,
+          input: mode === "text" ? text : topic,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data?.error ?? "Something went wrong. Please try again.");
+        return;
+      }
+      setResult(data as StudyResult);
+    } catch {
+      setError("Network error. Check your connection and try again.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
