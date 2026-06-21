@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { InputMode, StudyResult } from "@/lib/types";
-import { STUB_RESULT } from "@/lib/stubData";
+import { MAX_PDF_BYTES } from "@/lib/constants";
 import NotesPanel from "@/components/NotesPanel";
 import FlashcardViewer from "@/components/FlashcardViewer";
 
@@ -21,6 +21,7 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<StudyResult | null>(null);
+  const [truncated, setTruncated] = useState(false);
 
   async function handleGenerate() {
     setError(null);
@@ -37,27 +38,32 @@ export default function Home() {
       setError("Please choose a PDF file first.");
       return;
     }
+    if (mode === "pdf" && file && file.size > MAX_PDF_BYTES) {
+      setError("That PDF is too large (max 10 MB).");
+      return;
+    }
 
     setLoading(true);
     setResult(null);
+    setTruncated(false);
 
     try {
-      // PDF upload gets its own pipeline in Phase 4 — for now show stub data.
-      // TODO: Phase 4 — upload the file, extract text, then generate.
-      if (mode === "pdf") {
-        await new Promise((resolve) => setTimeout(resolve, 600));
-        setResult(STUB_RESULT);
-        return;
+      let res: Response;
+      if (mode === "pdf" && file) {
+        const form = new FormData();
+        form.append("file", file);
+        // No Content-Type header — the browser sets the multipart boundary.
+        res = await fetch("/api/generate", { method: "POST", body: form });
+      } else {
+        res = await fetch("/api/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mode,
+            input: mode === "text" ? text : topic,
+          }),
+        });
       }
-
-      const res = await fetch("/api/generate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          mode,
-          input: mode === "text" ? text : topic,
-        }),
-      });
 
       const data = await res.json();
       if (!res.ok) {
@@ -65,6 +71,7 @@ export default function Home() {
         return;
       }
       setResult(data as StudyResult);
+      setTruncated(Boolean(data?.truncated));
     } catch {
       setError("Network error. Check your connection and try again.");
     } finally {
@@ -183,10 +190,18 @@ export default function Home() {
 
         {/* Results */}
         {result && (
-          <section className="grid items-start gap-6 md:grid-cols-2">
-            <NotesPanel title={result.title} notes={result.notes} />
-            <FlashcardViewer cards={result.flashcards} />
-          </section>
+          <div className="flex flex-col gap-4">
+            {truncated && (
+              <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                Heads up: this PDF was long, so only the first part was used to
+                generate these notes.
+              </p>
+            )}
+            <section className="grid items-start gap-6 md:grid-cols-2">
+              <NotesPanel title={result.title} notes={result.notes} />
+              <FlashcardViewer cards={result.flashcards} />
+            </section>
+          </div>
         )}
       </main>
     </div>
