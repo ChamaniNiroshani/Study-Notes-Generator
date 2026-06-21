@@ -18,7 +18,8 @@ The JSON must match exactly this shape:
     { "question": "string", "answer": "string" }
   ]
 }
-Aim for 3-6 note sections (each with 2-5 concise bullet points) and 5-12 flashcards.
+Produce enough sections and flashcards to cover the material well: a few for short
+input, more for a long lecture (each note section has 2-5 concise bullet points).
 Keep points and answers short and factual.`;
 
 type GenerateMode = "text" | "topic";
@@ -95,7 +96,7 @@ export async function generateStudyResult(
         systemInstruction: SYSTEM_PROMPT,
         // Ask Gemini to return raw JSON (no code fences).
         responseMimeType: "application/json",
-        maxOutputTokens: 4000,
+        maxOutputTokens: 8000,
         temperature: 0.4,
       },
     });
