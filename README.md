@@ -1,36 +1,88 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AI Study-Notes Generator
 
-## Getting Started
+Turn study material into structured notes and Q&A flashcards. Paste lecture text,
+type a topic, or upload a lecture **PDF**, and the app uses an LLM to generate:
 
-First, run the development server:
+1. **Structured notes** — headings with bulleted key points.
+2. **Q&A flashcards** — a click-to-reveal deck with previous/next navigation.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Notes can be copied or downloaded as Markdown.
+
+## Tech stack
+
+- **Next.js** (App Router) + **TypeScript**
+- **Tailwind CSS**
+- **`unpdf`** for server-side PDF text extraction (no native deps; serverless-friendly)
+- **Google Gemini** via the `@google/genai` SDK (model: `gemini-2.5-flash`)
+- Hosting target: **Vercel**
+
+> The Gemini API has a free tier through [Google AI Studio](https://aistudio.google.com),
+> which is what this project uses. The API key is read **server-side only** — it is
+> never exposed to the browser.
+
+## How it works
+
+The browser sends input to a single server route (`src/app/api/generate/route.ts`),
+which makes **one** Gemini call and returns JSON in this exact shape:
+
+```json
+{
+  "title": "string",
+  "notes": [{ "heading": "string", "points": ["string"] }],
+  "flashcards": [{ "question": "string", "answer": "string" }]
+}
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+PDF uploads are extracted to text server-side and fed into the **same** generation
+step as pasted text.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Run locally
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Requires **Node.js 18+** and **pnpm**.
 
-## Learn More
+1. Install dependencies:
 
-To learn more about Next.js, take a look at the following resources:
+   ```bash
+   pnpm install
+   ```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+2. Get a free Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey)
+   and create a file named `.env.local` in the project root:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+   ```bash
+   GEMINI_API_KEY=your-key-here
+   ```
 
-## Deploy on Vercel
+   `.env.local` is gitignored, so your key is never committed.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+3. Start the dev server:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+   ```bash
+   pnpm dev
+   ```
+
+4. Open <http://localhost:3000>.
+
+## Limits
+
+- Up to ~200,000 characters of text per generation (longer input is trimmed).
+- PDF uploads up to 10 MB; scanned/image-only PDFs (no text layer) are detected
+  and reported.
+- The Gemini free tier has per-minute request limits — if you hit one, wait a
+  moment and try again.
+
+## Deploy to Vercel
+
+1. Push this repository to GitHub.
+2. In [Vercel](https://vercel.com), **Add New → Project** and import the repo.
+3. Under **Environment Variables**, add `GEMINI_API_KEY` with your key.
+4. Deploy. Vercel auto-detects Next.js — no extra configuration needed.
+
+## Scripts
+
+| Command       | Description                  |
+| ------------- | ---------------------------- |
+| `pnpm dev`    | Start the dev server         |
+| `pnpm build`  | Production build             |
+| `pnpm start`  | Run the production build     |
+| `pnpm lint`   | Lint with ESLint             |
